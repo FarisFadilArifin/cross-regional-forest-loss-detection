@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="A hands-on study of satellite imagery, U-Net, and the forest-loss detector trained in this project.">
+  <title>Forest Signal — Study Lab</title>
+  <link rel="stylesheet" href="study.css">
+  <script src="study.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#study-main">Skip to the lesson</a>
+  <header class="masthead">
+    <a class="wordmark" href="#satellite"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Forest Signal <span class="brand-divider"></span><span class="brand-section">Study Lab</span></a>
+    <a class="library" href="index.html#models">Architecture library <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <div class="study-shell">
+    <aside class="course-sidebar" aria-label="Study plan">
+      <div class="course-heading">
+        <span class="label">Learning path</span>
+        <strong>Forest loss detection</strong>
+      </div>
+      <nav aria-label="Lessons" class="course-nav">
+        <a href="#satellite" aria-current="step"><span>01</span>Read the satellite</a>
+        <a href="#network"><span>02</span>Inside the U-Net</a>
+        <a href="#training"><span>03</span>Train the model</a>
+        <a href="#evidence"><span>04</span>Read the results</a>
+        <a href="#build"><span>05</span>Build it from scratch</a>
+      </nav>
+      <div class="course-progress">
+        <label for="course-progress-bar"><span>Practice completed</span><output id="course-count">0 / 5</output></label>
+        <progress id="course-progress-bar" value="0" max="5"></progress>
+      </div>
+    </aside>
+
+    <main id="study-main" tabindex="-1">
+      <noscript><p>Enable JavaScript to run the labs, switch lessons, and check your answers.</p></noscript>
+
+      <section id="satellite" class="lesson" aria-labelledby="satellite-heading">
+        <header class="lesson-heading">
+          <p class="label lesson-number">Lesson 1 of 5 <span>·</span> Satellite imagery</p>
+          <h1 id="satellite-heading" tabindex="-1">Read the satellite.</h1>
+          <p>Our model looks at two images of the same place and draws a map of where tree cover was lost. Drag the divider to see what changed.</p>
+        </header>
+
+        <figure class="lab scene-lab" aria-labelledby="scene-title">
+          <div class="lab-header">
+            <div><h2 id="scene-title">A clearing in Dumai</h2><p>Sumatra, Indonesia · Sentinel‑2 composites</p></div>
+            <div class="segments" role="group" aria-label="Image bands">
+              <button type="button" data-band="rgb" aria-pressed="true">Natural color</button>
+              <button type="button" data-band="nir" aria-pressed="false">Near infrared</button>
+            </div>
+          </div>
+          <!-- Study asset crop in the Dumai 2019_2022 raster: column 1048, row 1190, width 252, height 150. -->
+          <div class="scene-map" id="scene-map" style="--split: 52%">
+            <img id="later-scene" src="assets/study/dumai-after-rgb.webp" width="504" height="300" alt="2022 Sentinel-2 composite showing a large change in land cover near Dumai">
+            <img id="earlier-scene" src="assets/study/dumai-before-rgb.webp" width="504" height="300" class="scene-earlier" alt="2019 Sentinel-2 composite of the same ground in Dumai">
+            <img id="reference-scene" src="assets/study/dumai-reference.png" width="252" height="150" class="scene-overlay" alt="Blue overlay marks Hansen loss for 2020–2021; dark overlay marks unscored pixels" hidden>
+            <span class="scene-date before">2019 <small>Before</small></span>
+            <span class="scene-date after">2022 <small>After</small></span>
+            <span class="wipe" aria-hidden="true"><i>‹ ›</i></span>
+            <label class="sr-only" for="image-wipe">Before image coverage</label>
+            <input type="range" id="image-wipe" aria-describedby="scene-help" min="0" max="100" value="52">
+          </div>
+          <figcaption class="lab-footer">
+            <div><span id="scene-help">Drag the divider or use ← and →.</span><p id="band-note" aria-live="polite">Natural color displays the red, green, and blue bands.</p></div>
+            <label class="check"><input id="reference-toggle" type="checkbox"> Show reference loss</label>
+          </figcaption>
+        </figure>
+
+        <div class="takeaway"><span aria-hidden="true">↳</span><p><strong>One pixel, several measurements.</strong> A pixel is one spot on the map. A <em>band</em> measures one kind of light there. Our model gets six bands from each date.</p></div>
+        <div class="deep-notes">
+          <details><summary>What does each band tell us?</summary><div class="detail-copy">
+            <p><strong>Blue, green, red (B2, B3, B4)</strong> make a familiar-looking image. <strong>Near infrared (B8)</strong> often reflects strongly from leafy vegetation. <strong>Shortwave infrared (B11, B12)</strong> reacts to moisture and helps distinguish changes in vegetation or exposed ground.</p>
+            <p>Surface reflectance estimates the fraction of incoming light reflected from the ground. The model sees the six original bands. Natural and false color are display choices. In our false-color view, red displays near infrared, green displays red light, and blue displays green light.</p>
+            <p><a href="https://developers.google.com/earth-engine/datasets/catalog/COPERNICUS_S2_SR_HARMONIZED">Sentinel‑2 band reference</a></p>
+          </div></details>
+          <details><summary>How did we make the images and labels?</summary><div class="detail-copy">
+            <ol>
+              <li><strong>Mask.</strong> Scale Sentinel‑2 reflectance and remove obscured observations with scene classification and Cloud Score+.</li>
+              <li><strong>Composite.</strong> Combine usable observations from June through October into a median image for each endpoint year. Require at least two usable days at a pixel.</li>
+              <li><strong>Align.</strong> Put both dates on the same 20 m grid. A 128 × 128 training patch spans 2.56 km per side. Resample categorical labels with nearest neighbor to preserve class codes.</li>
+              <li><strong>Label.</strong> For the 2019→2022 pair, use Hansen loss years 2020–2021 on eligible land with at least 30% baseline tree cover in 2000. Prior loss, excluded endpoint years, and invalid imagery are ignored. The remaining eligible pixels are 0 (no recorded loss) or 1 (recorded loss).</li>
+            </ol>
+            <p>Hansen labels are a satellite-derived reference. Tree-cover loss can follow fire, harvest, or other disturbances. Determining the cause or whether conversion is permanent takes additional evidence.</p>
+            <p>This is <strong>change detection</strong>. Both dates are already observed. It is also <strong>segmentation</strong> because the answer labels each pixel. Forecasting would use earlier observations to estimate future loss.</p>
+            <p><a href="prepare_expanded_data.py">Project preprocessing code</a> · <a href="https://developers.google.com/earth-engine/datasets/catalog/UMD_hansen_global_forest_change_2025_v1_13">Hansen data reference</a></p>
+          </div></details>
+          <details><summary>Spatial, temporal, and channel. What is the difference?</summary><div class="detail-copy">
+            <dl><dt>Spatial</dt><dd>Where a pixel sits. Height and width are the two spatial axes.</dd><dt>Temporal</dt><dd>When it was observed. In our input, six channels come from the earlier date and six from the later date.</dd><dt>Channel</dt><dd>One layer of measurements over the same grid. At the input it can be a band. Inside the network it can be a learned feature, such as a response to an edge.</dd></dl>
+          </div></details>
+        </div>
+        <div class="practice" data-question="satellite"></div>
+        <footer class="lesson-footer"><a href="#network" class="primary">Next · Inside the U-Net <span aria-hidden="true">→</span></a></footer>
+      </section>
+
+      <section id="network" class="lesson" aria-labelledby="network-heading" hidden>
+        <header class="lesson-heading">
+          <p class="label lesson-number">Lesson 2 of 5 <span>·</span> Architecture</p>
+          <h1 id="network-heading" tabindex="-1">Inside the U-Net.</h1>
+          <p>The encoder gathers context as the grids shrink. The decoder uses that context and earlier fine detail to draw a full-size map.</p>
+        </header>
+        <article class="lab" aria-labelledby="unet-title">
+          <div class="lab-header">
+            <div><h2 id="unet-title">Follow a patch through our model</h2><p>Wide early-fusion U-Net · 1,950,881 learned parameters</p></div>
+            <button type="button" id="play-network" class="secondary"><span aria-hidden="true">▷</span> Play forward pass</button>
+          </div>
+          <div class="network-map" id="network-map"></div>
+          <div class="network-legend"><span><i></i> Forward pass</span><span><i class="dashed"></i> Skip connection</span><span>Stack depth depicts channels</span></div>
+          <div class="stage-nav" id="stage-nav" role="group" aria-label="Select a U-Net stage"></div>
+          <div class="stage-description" id="stage-description" aria-live="polite"></div>
+        </article>
+        <div class="takeaway"><span aria-hidden="true">↳</span><p><strong>A convolution is one operation.</strong> An encoder is a group of operations. Both the encoder and decoder contain convolution layers and both learn during training.</p></div>
+        <div class="deep-notes">
+          <details><summary>Try a convolution and a ReLU activation</summary><div class="detail-copy">
+            <p>A <strong>kernel</strong> is a small grid of weights. Multiply matching cells and add them. Move the kernel to produce another output value. <strong>ReLU</strong> keeps positive values and replaces negative values with zero.</p>
+            <div class="kernel-lab">
+              <div><p class="mini-heading">Input · choose a window</p><div id="kernel-input" class="kernel-input" aria-label="5 by 5 input grid"></div><div class="segments" id="kernel-positions" role="group" aria-label="Choose filter position"></div></div>
+              <div><p class="mini-heading">3 × 3 edge weights</p><div class="kernel-weights" id="kernel-weights"></div><label class="check"><input id="relu-toggle" type="checkbox" checked> Apply ReLU</label></div>
+              <div class="kernel-result" id="kernel-result" aria-live="polite"></div>
+            </div>
+            <p>Real kernels are learned. Each output channel combines weighted neighborhoods from <em>all</em> input channels, then the next layer can use that feature map. The model uses 3 × 3 convolution, batch normalization, and ReLU twice per block.</p>
+          </div></details>
+          <details><summary>Why this U-Net? What else could we try?</summary><div class="detail-copy">
+            <p><strong>Why we used it.</strong> The answer is a pixel map. U-Net’s downsampling gives context and its skips restore location detail. Early fusion lets the first convolution see both dates. It gives us a relatively simple baseline to debug and compare with more complex designs.</p>
+            <div class="segments" role="group" aria-label="Alternative architecture" id="model-choices">
+              <button type="button" data-model="siamese" aria-pressed="true">Siamese</button>
+              <button type="button" data-model="attention" aria-pressed="false">CBAM</button>
+              <button type="button" data-model="multiscale" aria-pressed="false">Multi-scale</button>
+              <button type="button" data-model="index" aria-pressed="false">Index baseline</button>
+            </div>
+            <div class="alternative" id="model-alternative" aria-live="polite"></div>
+            <p><a href="https://arxiv.org/abs/1505.04597">U-Net paper</a> · <a href="https://arxiv.org/abs/1810.08462">Siamese change detection</a> · <a href="https://arxiv.org/abs/1807.06521">CBAM paper</a> · <a href="index.html#models">More architecture diagrams</a></p>
+          </div></details>
+        </div>
+        <div class="practice" data-question="network"></div>
+        <footer class="lesson-footer"><a href="#training" class="primary">Next · Train the model <span aria-hidden="true">→</span></a></footer>
+      </section>
+
+      <section id="training" class="lesson" aria-labelledby="training-heading" hidden>
+        <header class="lesson-heading">
+          <p class="label lesson-number">Lesson 3 of 5 <span>·</span> Learning and inference</p>
+          <h1 id="training-heading" tabindex="-1">From scores to a mask.</h1>
+          <p>During training, the model adjusts its weights. After training, a cutoff turns its scores into yes-or-no predictions.</p>
+        </header>
+        <article class="lab" aria-labelledby="cutoff-title">
+          <div class="lab-header"><div><h2 id="cutoff-title">Can you catch more loss?</h2><p>Toy example · the scores stay fixed</p></div><button type="button" id="reveal-scores" class="secondary" aria-pressed="false">Show pixel scores</button></div>
+          <div class="cutoff-body">
+            <div class="cutoff-visual"><div class="prediction-grid" id="prediction-grid" role="img" aria-label="Toy prediction mask"></div><div class="error-legend"><span class="hit">Correct loss</span><span class="false">False alarm</span><span class="miss">Missed loss</span><span class="ignore">Ignored</span></div></div>
+            <div class="cutoff-controls">
+              <label for="cutoff" class="slider-label">Loss cutoff <output for="cutoff" id="cutoff-value">0.50</output></label>
+              <input type="range" id="cutoff" min="0" max="100" step="5" value="50">
+              <div class="range-ends"><span>Flag more</span><span>Flag less</span></div>
+              <div class="metric-stack" id="toy-metrics" aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="lab-footer"><span>Try 0.25. Which missed pixels turn blue? Which background pixels become false alarms?</span></div>
+        </article>
+        <div class="takeaway"><span aria-hidden="true">↳</span><p><strong>Training changes the model. The cutoff changes the map.</strong> Our baseline selected 0.25 on validation data and kept it fixed on the test areas.</p></div>
+        <div class="deep-notes">
+          <details><summary>What happens during one training step?</summary><div class="detail-copy">
+            <ol>
+              <li><strong>Forward pass.</strong> Read a batch of eight paired patches and compute one raw score, called a <em>logit</em>, per pixel. A logit can be any real number. Sigmoid maps it to a 0–1 score, where a logit of zero becomes 0.5.</li>
+              <li><strong>Measure error.</strong> Binary cross-entropy scores individual valid pixels. Dice loss adds a penalty for poor overlap with the reference loss mask. Pixels with label 255 contribute to neither term.</li>
+              <li><strong>Backpropagate.</strong> Compute gradients through the head, decoder, and encoder. A gradient tells the optimizer how a small weight change affects loss.</li>
+              <li><strong>Update.</strong> AdamW uses gradients to adjust learned weights. Repeat across batches. One pass through the training patches is an epoch.</li>
+            </ol>
+            <p>The original run used 2,812 usable training patches and 832 validation patches. It saved epoch 27 based on validation IoU at a fixed 0.50, then searched validation cutoffs for that saved checkpoint.</p>
+            <p><a href="04_train_expanded_model.ipynb">Read our training notebook</a> · <a href="https://www.kaggle.com/code/farisfadilarifin/forest-loss-wide-u-net-sentinel-2-v2/output?scriptVersionId=373203357">Original Kaggle run</a></p>
+          </div></details>
+          <details><summary>How do we calculate precision, recall, and IoU?</summary><div class="detail-copy">
+            <dl><dt>Precision = correct loss / all flagged loss</dt><dd>Of what we flagged, how much matches the reference?</dd>
+              <dt>Recall = correct loss / all recorded loss</dt><dd>Of what the reference recorded, how much did we catch?</dd>
+              <dt>IoU = correct loss / (correct loss + false alarms + missed loss)</dt><dd>How much do the two masks overlap compared with all pixels included in either mask?</dd></dl>
+            <p>Correctly predicted background is left out of IoU. A model can score high pixel accuracy in a mostly unchanged area while missing the clearings that matter.</p>
+          </div></details>
+        </div>
+        <div class="practice" data-question="training"></div>
+        <footer class="lesson-footer"><a href="#evidence" class="primary">Next · Read the results <span aria-hidden="true">→</span></a></footer>
+      </section>
+
+      <section id="evidence" class="lesson" aria-labelledby="evidence-heading" hidden>
+        <header class="lesson-heading">
+          <p class="label lesson-number">Lesson 4 of 5 <span>·</span> Trained model case study</p>
+          <h1 id="evidence-heading" tabindex="-1">Did it generalize?</h1>
+          <p>Compare places, time windows, and clearing sizes. One overall number can hide different kinds of mistakes.</p>
+        </header>
+        <article class="lab" aria-labelledby="result-title">
+          <div class="lab-header">
+            <div><h2 id="result-title">Our model’s results</h2><p id="chart-subtitle">Wide U-Net · held-out areas · cutoff 0.25</p></div>
+            <div class="segments" role="group" aria-label="Choose evidence chart">
+              <button type="button" data-chart="regions" aria-pressed="true">Regions</button>
+              <button type="button" data-chart="sizes" aria-pressed="false">Loss size</button>
+              <button type="button" data-chart="sampling" aria-pressed="false">Sampling</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-tools"><label for="chart-choice" id="chart-choice-label">Time window</label><select id="chart-choice"></select></div>
+            <div id="results-chart" class="results-chart" role="group" aria-label="Results bar chart"></div>
+            <p class="chart-summary" id="chart-summary" aria-live="polite"></p>
+          </div>
+          <div class="lab-footer"><a id="chart-source" href="forest_data/evaluation/d4a96ef804f8933e/wide_unet/test/metrics_by_region_and_period.csv">Source CSV ↗</a></div>
+        </article>
+        <div class="deep-notes evidence-notes">
+          <details><summary>Inspect the actual prediction in Dumai</summary><div class="detail-copy">
+            <p>The same view as Lesson 1, scored by our original wide U-Net. Compare the reference with the errors. A disagreement can come from the model, the reference, or the way both were aligned.</p>
+            <div class="segments" role="group" aria-label="Dumai prediction layer">
+              <button type="button" data-overlay="scene" aria-pressed="true">2022 image</button>
+              <button type="button" data-overlay="reference" aria-pressed="false">Reference</button>
+              <button type="button" data-overlay="errors" aria-pressed="false">Model errors</button>
+            </div>
+            <figure class="error-figure"><div><img src="assets/study/dumai-after-rgb.webp" alt="True-color 2022 satellite view of the Dumai crop" width="504" height="300" loading="lazy"><img id="error-overlay" alt="" width="252" height="150" hidden></div><figcaption id="overlay-caption" aria-live="polite">Sentinel‑2 2022 composite.</figcaption></figure>
+          </div></details>
+          <details><summary>How to compare the five earlier architectures fairly</summary><div class="detail-copy">
+            <p>Our earlier pilot trained five small models on the same pilot dataset. Compare within this table. The expanded wide U-Net used different sites and time windows.</p>
+            <div class="table-wrap"><table class="pilot-table"><caption>Early pilot, IoU at each model’s validation-selected cutoff</caption><thead><tr><th scope="col">Model</th><th scope="col">Validation</th><th scope="col">Sumatra</th></tr></thead><tbody>
+              <tr><th scope="row">Early-fusion U-Net</th><td>0.599</td><td>0.612</td></tr>
+              <tr><th scope="row">Early-fusion + CBAM</th><td>0.593</td><td>0.631</td></tr>
+              <tr><th scope="row">Siamese U-Net</th><td>0.550</td><td>0.615</td></tr>
+              <tr><th scope="row">Siamese + CBAM</th><td>0.569</td><td>0.594</td></tr>
+              <tr><th scope="row">Multi-scale Siamese + CBAM</th><td>0.563</td><td>0.619</td></tr>
+            </tbody></table></div>
+            <p>Early fusion led on pilot validation. Early fusion with CBAM scored highest on that pilot’s Sumatra test. To test whether attention helps on the expanded dataset, compare at the same split and preprocessing, change one thing, and replicate across seeds.</p>
+            <p><a href="forest_data/evaluation/fe56cefb57120a8e/comparison.csv">Original pilot results</a></p>
+          </div></details>
+          <details><summary>What would we investigate next?</summary><div class="detail-copy">
+            <p>Look at matched examples of hits, misses, and false alarms from 2019–2022. Ask whether the clearing is visible at 20 m, whether cloudy or shifted pixels are involved, and whether the loss year lines up with the image dates.</p>
+            <p>Our 1.6× small-loss sampling run barely moved small-loss recall on validation and added 11,585 false-positive pixels at cutoff 0.25. Keep the original checkpoint as a baseline and use the inspection to choose one new hypothesis.</p>
+            <p><a href="https://www.kaggle.com/code/farisfadilarifin/forest-loss-small-loss-sampling/output?scriptVersionId=373381189">Sampling run</a></p>
+          </div></details>
+          <details><summary>What does 0.59 IoU actually mean?</summary><div class="detail-copy">
+            <p>An IoU of 0.59 means the masks agree on loss for 59% of the pixels marked as loss by either the model or the reference. A higher IoU means better overlap on those areas. Background that both agree on is outside this calculation.</p>
+            <p>Train areas teach the model. Validation areas select the checkpoint and cutoff. Test areas estimate performance after those choices. We assign whole sites, including repeated dates, to one split so nearby or repeated imagery cannot appear on both sides of that evaluation.</p>
+          </div></details>
+        </div>
+        <div class="practice" data-question="evidence"></div>
+        <footer class="lesson-footer"><a href="#build" class="primary">Next · Build it from scratch <span aria-hidden="true">→</span></a></footer>
+      </section>
+
+      <section id="build" class="lesson" aria-labelledby="build-heading" hidden>
+        <header class="lesson-heading">
+          <p class="label lesson-number">Lesson 5 of 5 <span>·</span> Practice plan</p>
+          <h1 id="build-heading" tabindex="-1">Build it from scratch.</h1>
+          <p>Start with two small arrays you understand. Work up to a model that can predict on a whole new site.</p>
+        </header>
+        <article class="lab build-lab" aria-labelledby="build-title">
+          <div class="lab-header"><div><h2 id="build-title">Build one piece at a time</h2><p>Pick a step and test it before moving on.</p></div><output id="build-count" class="build-count">0 / 5 done</output></div>
+          <div class="build-layout"><div class="build-nav" id="build-nav" role="group" aria-label="Build milestones"></div><div class="build-detail" id="build-detail"></div></div>
+        </article>
+        <div class="takeaway"><span aria-hidden="true">↳</span><p><strong>Your first win is a tiny overfit.</strong> Train on two to four labeled patches and get their masks to line up. Then check validation on a separate area to see what transfers.</p></div>
+        <div class="deep-notes">
+          <details><summary>A small PyTorch starting point</summary><div class="detail-copy">
+            <p>Start with a simple pair-to-mask network. Replace the middle with downsampling, upsampling, and a skip connection when this one can learn the tiny training set.</p>
+            <pre><code>import torch
+from torch import nn
+from torch.nn import functional as F
+
+model = nn.Sequential(
+    nn.Conv2d(12, 16, 3, padding=1),
+    nn.ReLU(),
+    nn.Conv2d(16, 1, 1),
+)
+optimizer = torch.optim.AdamW(model.parameters(), lr=5e-4)
+
+def train_step(before, after, labels):
+    # before, after: [B, 6, H, W]
+    # labels: [B, 1, H, W] with 0, 1, or 255
+    valid = labels != 255
+    if not valid.any():
+        return None
+    optimizer.zero_grad()
+    logits = model(torch.cat((before, after), dim=1))
+    loss = F.binary_cross_entropy_with_logits(
+        logits[valid], labels[valid].float()
+    )
+    loss.backward()
+    optimizer.step()
+    return loss.item()</code></pre>
+            <p>Start with binary cross-entropy here. After verifying the labels, tensor shapes, and training loop, add the masked Dice loss used in our project.</p>
+          </div></details>
+          <details><summary>Where are these steps in our project?</summary><div class="detail-copy"><ol>
+            <li><a href="01_prepare_data.ipynb">Prepare imagery and labels</a></li>
+            <li><a href="02_train_models.ipynb">Train the five pilot models</a></li>
+            <li><a href="04_train_expanded_model.ipynb">Build and train the wide U-Net</a></li>
+            <li><a href="03_evaluate_models.ipynb">Run geographic evaluation</a></li>
+            <li><a href="05_train_small_loss_experiment.ipynb">Change one training variable</a></li>
+          </ol></div></details>
+        </div>
+        <div class="practice" data-question="build"></div>
+        <footer class="lesson-footer"><a href="#satellite" class="primary">Back to Lesson 1 <span aria-hidden="true">↑</span></a><a href="index.html#glossary" class="text-link">Open the glossary ↗</a></footer>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,316 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[indonesian]{babel}
+\usepackage{lmodern,microtype}
+\usepackage[a4paper,left=23mm,right=23mm,top=22mm,bottom=23mm]{geometry}
+\usepackage{graphicx,booktabs,tabularx,array,amsmath,xcolor,caption,fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{navy}{HTML}{172842}
+\definecolor{blue}{HTML}{235399}
+\definecolor{muted}{HTML}{496079}
+\definecolor{pale}{HTML}{ECF2F9}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue,hypertexnames=false,
+  pdftitle={Deteksi Kehilangan Tutupan Pohon Lintas Wilayah},
+  pdfauthor={Tim save faris ip XR wifi only}}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
+\graphicspath{{figures/}{report/figures/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\headheight}{15pt}
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.23}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted}MLSC 2026}
+\fancyhead[R]{\small\color{muted}Deteksi Kehilangan Tutupan Pohon}
+\fancyfoot[L]{\small\color{muted}save faris ip XR wifi only}
+\fancyfoot[R]{\small\color{muted}\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\eyebrow}[1]{{\color{blue}\sffamily\bfseries\small #1}\par}
+\newcommand{\anggotadua}{Akan dilengkapi}
+\newcommand{\nimdua}{---}
+\newcommand{\anggotatiga}{Akan dilengkapi}
+\newcommand{\nimtiga}{---}
+\newcommand{\repo}{https://github.com/FarisFadilArifin/cross-regional-forest-loss-detection}
+
+\begin{document}
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{12mm}
+\eyebrow{CYAN ACADEMIC COMPETITION 2026}
+{\Large\sffamily Machine Learning Solution Challenge\par}
+\vspace{19mm}
+{\color{navy}\sffamily\bfseries\fontsize{33}{37}\selectfont
+Deteksi Kehilangan\\ Tutupan Pohon\\ Lintas Wilayah\par}
+\vspace{5mm}
+{\Large\color{muted}Segmentasi citra Sentinel-2 dengan\\ \textit{wide early-fusion U-Net}\par}
+\vspace{8mm}
+{\color{blue}\rule{45mm}{1.2pt}\par}
+\vspace{8mm}
+\eyebrow{TIM}
+{\Large\bfseries save faris ip XR wifi only\par}
+\vspace{2mm}
+\begin{tabularx}{\textwidth}{@{}L{31mm}Yr@{}}
+\toprule
+Peran & Nama & NIM\\
+\midrule
+Ketua tim & Faris Fadil Arifin & 102022400255\\
+Anggota 2 & \anggotadua & \nimdua\\
+Anggota 3 & \anggotatiga & \nimtiga\\
+\bottomrule
+\end{tabularx}
+\vfill
+\eyebrow{SDG 15 \enspace / \enspace EKOSISTEM DARATAN}
+Laporan teknis \quad$\cdot$\quad 28 November 2026
+\end{titlepage}
+
+\section{Ringkasan dan perumusan masalah}
+Apakah model yang belajar dari citra Kalimantan mampu memetakan kehilangan tutupan pohon di Sumatra? Kami menguji pertanyaan ini dengan dua citra Sentinel-2 dari lokasi yang sama pada waktu berbeda. Model menghasilkan satu skor kehilangan tutupan pohon per piksel. Skor tersebut diubah menjadi peta biner dan dievaluasi pada lokasi yang dipisahkan dari pelatihan dan validasi.
+
+\medskip
+\noindent\colorbox{pale}{\parbox{\dimexpr\linewidth-2\fboxsep}{
+\centering\smallskip
+\begin{tabularx}{0.95\linewidth}{@{}>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X@{}}
+\textbf{\Large\color{navy}0,575} & \textbf{\Large\color{navy}0,569} & \textbf{\Large\color{navy}6}\\
+IoU uji Sumatra & IoU uji Kalimantan & lokasi uji terpisah
+\end{tabularx}\smallskip}}
+\medskip
+
+\subsection{Masalah dan tujuan}
+Peta kehilangan tutupan pohon dapat membantu analis menemukan lokasi yang perlu diperiksa di antara banyak citra satelit. Kemampuan tersebut perlu diuji di wilayah yang belum pernah dilihat model. Kondisi permukaan, pola pembukaan lahan, kualitas observasi, dan ukuran bukaan dapat berbeda menurut lokasi dan periode.
+
+Tujuan studi ini adalah membangun model segmentasi perubahan dua waktu dan mengukur sejauh mana hasilnya berpindah dari wilayah pelatihan ke wilayah uji. Keluaran proyek berupa peta skor, masker kehilangan, dan ringkasan evaluasi menurut wilayah, periode, lokasi, serta ukuran kelompok piksel kehilangan.
+
+\subsection{Keterkaitan dengan SDG 15}
+Studi mendukung \textbf{SDG 15, Ekosistem Daratan}, terutama pemantauan hutan yang relevan dengan Target 15.2 tentang pengelolaan hutan berkelanjutan dan penanggulangan deforestasi \cite{sdg}. Peta prediksi dapat digunakan untuk memprioritaskan peninjauan citra dan verifikasi lapangan. Indikator SDG dan estimasi luas resmi memerlukan rancangan pengukuran tersendiri.
+
+\subsection{Definisi tugas}
+\textbf{Masukan} berupa citra sebelum dan sesudah yang sudah diamati. \textbf{Target} berupa kehilangan tutupan pohon yang dicatat dalam rentang tahun penuh di antara keduanya. Dengan demikian, analisis memetakan perubahan yang sudah terjadi. Hansen mendefinisikan kehilangan pada skala piksel sebagai gangguan yang menggantikan tutupan pohon. Peristiwa itu dapat berasal dari panen, kebakaran, atau sebab lain \cite{hansen,hansencatalog}. Penetapan penyebab dan status penggunaan lahan memerlukan bukti tambahan.
+
+\clearpage
+\section{Data, label, dan pemisahan wilayah}
+\subsection{Citra dan prapemrosesan}
+\begin{enumerate}
+\item \textbf{Pilih citra.} Gunakan Sentinel-2 Level-2A harmonis dari Google Earth Engine. Enam kanalnya adalah B2 (biru), B3 (hijau), B4 (merah), B8 (inframerah dekat), serta B11 dan B12 (inframerah gelombang pendek). Kalikan nilai reflektansi tersimpan dengan \(10^{-4}\) \cite{sentinel}.
+\item \textbf{Saring observasi.} Gunakan kelas SCL 4 sampai 7, ketersediaan keenam kanal, dan \texttt{cs\_cdf} Cloud Score+ \(\geq0{,}60\). Gabungkan citra pada hari UTC yang sama. Hitung median reflektansi untuk Juni sampai Oktober pada tahun pengamatan. Syarat minimum adalah dua hari yang lolos penyaringan per piksel pada masing-masing komposit \cite{cloudscore}.
+\item \textbf{Selaraskan grid.} Ekspor citra dan label ke grid luas setara EPSG:6933 dengan jarak piksel 20 m. Gunakan tetangga terdekat untuk penyelarasan nilai raster. Pindahkan kedua tanggal dan label bersama-sama ke petak \(128 \times 128\) piksel atau 2,56 km per sisi.
+\end{enumerate}
+
+\subsection{Algoritme pembentukan label}
+Ambil \texttt{lossyear}, \texttt{treecover2000}, dan \texttt{datamask} dari Hansen v1.13 \cite{hansencatalog}. Pada piksel daratan dengan tutupan tajuk tahun 2000 sekurangnya 30\% dan cakupan citra yang cukup, tetapkan \textbf{1} jika tahun kehilangan berada dalam rentang target. Tetapkan \textbf{0} jika tidak ada kehilangan tercatat sampai tahun citra sesudah. Tetapkan \textbf{255} untuk piksel tidak layak, kehilangan sebelum rentang target, atau kehilangan pada tahun citra sesudah yang waktunya relatif terhadap komposit belum jelas. Nilai 255 dikeluarkan dari pelatihan dan evaluasi. Grid 20 m menyelaraskan data dengan masukan model. Ketelitian asli referensi Hansen tetap mengikuti sumbernya, sekitar 30 m.
+
+\begin{table}[h!]
+\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+Pasangan komposit & Tahun target & Penggunaan\\
+\midrule
+2019--2022 & 2020--2021 & Latih, validasi, dan uji\\
+2022--2025 & 2023--2024 & Latih, validasi, dan uji\\
+2019--2025 & 2020--2024 & Latih dan validasi\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Pemisahan geografis}
+Dataset \texttt{d4a96ef804f8933e} berisi 19 lokasi atau area studi dan 44 raster pasangan. Seluruh raster dan periode dari satu lokasi berada pada bagian yang sama. Pemisahan ini mengurangi kebocoran spasial yang bisa terjadi jika petak berdekatan diacak ke beberapa bagian.
+
+{\small
+\begin{tabularx}{\linewidth}{@{}lrrY@{}}
+\toprule
+Bagian & Lokasi & Raster & Fungsi\\
+\midrule
+Latih Kalimantan & 10 & 24 & Menyesuaikan bobot dan normalisasi. Terdapat 2.812 petak layak.\\
+Validasi Kalimantan & 3 & 8 & Memilih checkpoint dan ambang. Terdapat 832 petak layak.\\
+Uji Kalimantan & 2 & 4 & Sampit dan Sangatta, lokasi baru di wilayah pelatihan.\\
+Uji Sumatra & 4 & 8 & Dumai, Rengat, Muara Bulian, dan Sekayu.\\
+\bottomrule
+\end{tabularx}}
+
+\clearpage
+\section{Arsitektur dan pelatihan}
+\subsection{Model akhir}
+Kami menggunakan \textbf{wide early-fusion U-Net} (\texttt{wide\_unet}) dengan \textbf{1.950.881 parameter}. U-Net menggabungkan konteks spasial dari grid kecil dan informasi lokasi dari grid besar \cite{unet}. Pada \textit{early fusion}, enam kanal sebelum dan enam kanal sesudah ditumpuk sebelum konvolusi pertama. Satu encoder memproses kedua tanggal sehingga filter pertamanya dapat melihat keduanya secara langsung.
+
+\begin{table}[h!]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}L{27mm}L{46mm}Y@{}}
+\toprule
+Bagian & Bentuk \(H \times W \times C\) & Operasi\\
+\midrule
+Tumpuk citra & \(128 \times 128 \times 12\) & Gabung enam kanal per tanggal.\\
+Encoder & \(128^2 \times 32,\;64^2 \times 64,\)\newline \(32^2 \times 128,\;16^2 \times 256\) & Perkecil grid dengan \textit{max pooling} \(2\times2\) antartingkat. Setiap blok menjalankan dua konvolusi \(3\times3\) dengan batch normalization dan ReLU.\\
+Decoder & \(32^2 \times 128,\;64^2 \times 64,\)\newline \(128^2 \times 32\) & Perbesar grid dengan interpolasi bilinear, gabungkan \textit{skip connection} pada resolusi yang sama, lalu terapkan blok konvolusi.\\
+Keluaran & \(128 \times 128 \times 1\) & Konvolusi \(1\times1\) menghasilkan satu logit per piksel. Sigmoid mengubahnya menjadi skor 0 sampai 1.\\
+\bottomrule
+\end{tabularx}
+\caption{Bentuk tensor fitur. Notasi \(128^2\) berarti grid \(128 \times 128\).}
+\end{table}
+
+\subsection{Fungsi objektif dan konfigurasi}
+Model meminimalkan jumlah \textit{binary cross-entropy} dan \textit{Dice loss} pada piksel valid. Cross-entropy memberi penalti untuk kesalahan skor tiap piksel. Dice menilai tumpang tindih masker sehingga sinyal pelatihan juga memperhatikan kelas kehilangan yang lebih jarang. Normalisasi memakai statistik kanal yang dihitung pada bagian latih. Rotasi dan pencerminan diterapkan bersama pada kedua citra dan masker agar tetap sejajar.
+
+{\small
+\begin{tabularx}{\linewidth}{@{}L{49mm}Y@{}}
+\toprule
+Komponen & Konfigurasi\\
+\midrule
+Optimizer & AdamW, laju belajar \(5\times10^{-4}\), \textit{weight decay} \(10^{-4}\)\\
+Batch dan seed & 8 petak per batch, seed 42\\
+Penghentian dini & Maksimum 60 epoch, \textit{patience} 12 epoch\\
+Pemilihan checkpoint & Epoch 27, berdasarkan IoU validasi pada ambang 0,50\\
+Pemilihan ambang mask & Pindai ambang 0,05 sampai 0,95 di validasi dengan langkah 0,05. Pilih \textbf{0,25} untuk checkpoint tersimpan.\\
+\bottomrule
+\end{tabularx}}
+
+Ambang 0,25 dibekukan sebelum menilai enam lokasi uji. Setiap piksel dengan skor sekurangnya 0,25 diberi kelas kehilangan. Pelatihan berlangsung sekitar 26 menit pada Kaggle, termasuk persiapan petak dan validasi.
+
+\clearpage
+\section{Hasil uji lintas wilayah}
+Kami menjumlahkan hitungan piksel valid sebelum menghitung metrik. \(\mathrm{TP}\) adalah kehilangan yang cocok dengan referensi, \(\mathrm{FP}\) adalah prediksi kehilangan tanpa catatan kehilangan, dan \(\mathrm{FN}\) adalah kehilangan tercatat yang terlewat.
+\[
+  \mathrm{IoU}=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}+\mathrm{FN}}
+  \qquad
+  \mathrm{Precision}=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}}
+  \qquad
+  \mathrm{Recall}=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}}
+\]
+\begin{table}[h!]
+\centering\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Wilayah & Pasangan citra & IoU & Precision & Recall & \(F_1\)\\
+\midrule
+Kalimantan & Gabungan & \textbf{0,569} & 0,682 & 0,774 & 0,725\\
+Sumatra & Gabungan & \textbf{0,575} & 0,704 & 0,758 & 0,730\\
+\midrule
+Kalimantan & 2019--2022 & 0,686 & 0,819 & 0,808 & 0,814\\
+Kalimantan & 2022--2025 & 0,475 & 0,572 & 0,738 & 0,644\\
+Sumatra & 2019--2022 & 0,491 & 0,626 & 0,694 & 0,659\\
+Sumatra & 2022--2025 & 0,624 & 0,747 & 0,792 & 0,769\\
+\bottomrule
+\end{tabular}
+\caption{Hasil uji piksel kelas kehilangan pada ambang 0,25. Angka gabungan dihitung dari jumlah piksel kedua periode.}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=.70\linewidth]{iou_by_region_and_period.png}
+\caption{Urutan kinerja kedua wilayah bertukar antara periode pertama dan kedua.}
+\end{figure}
+
+IoU Sumatra 0,575 berarti dari seluruh piksel yang ditandai sebagai kehilangan oleh prediksi atau referensi, sekitar 58\% ditandai oleh keduanya. Di Sumatra, 70,4\% piksel yang ditandai model cocok dengan referensi dan 75,8\% kehilangan tercatat berhasil ditemukan. Skor gabungan kedua wilayah mirip, sedangkan perbedaan antarperiode cukup besar. Jumlah lokasi yang terbatas membuat hasil ini paling tepat dipahami sebagai bukti pada sampel uji.
+
+\clearpage
+\section{Di mana model melakukan kesalahan?}
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\linewidth]{dumai_prediction_walkthrough.png}
+\caption{Contoh uji di Dumai, Sumatra. Dari kiri ke kanan terlihat komposit 2019, komposit 2022, label Hansen, prediksi model, dan peta kesesuaian. Sumber citra dan label dimodifikasi untuk analisis ini \cite{sentinel,hansencatalog}.}
+\end{figure}
+
+Pada petak Dumai ini, \textbf{480} piksel kehilangan cocok dengan referensi, \textbf{388} piksel ditandai model tanpa catatan kehilangan, dan \textbf{222} piksel kehilangan tercatat terlewat. Sebanyak \textbf{7.835} piksel dikeluarkan dari penilaian. Perbedaan antara masker prediksi dan referensi membantu memilih lokasi yang layak diperiksa dengan tanggal tambahan atau citra beresolusi lebih tinggi.
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=.73\linewidth]{recall_by_loss_size.png}
+\caption{Recall piksel kehilangan di enam lokasi uji. Kelompok kehilangan dibentuk dengan konektivitas delapan tetangga pada raster referensi penuh dan dikelompokkan menurut jumlah pikselnya.}
+\end{figure}
+
+Pada 2019--2022, model menemukan \textbf{37,6\%} piksel kehilangan dalam kelompok 1--16 piksel dan \textbf{87,7\%} dalam kelompok 100 piksel ke atas. Pada 2022--2025, kedua angka itu menjadi 48,5\% dan 89,3\%. Bukaan kecil memiliki proporsi piksel tepi yang lebih besar. Pergeseran posisi, perubahan musim, atau perbedaan antara grid label dan citra dapat berpengaruh besar terhadap kelompok ini. Grafik menunjukkan pola kesalahan, sementara peninjauan citra diperlukan untuk membedakan penyebabnya.
+
+\clearpage
+\section{Pemilihan model dan konteks penelitian}
+\subsection{Lima model pada studi awal}
+Studi awal membandingkan fusi dini dan encoder Siamese, yaitu encoder berbobot sama untuk kedua tanggal \cite{siamese}. Varian lain memakai CBAM untuk memberi bobot pada kanal dan posisi spasial atau menambahkan fitur multiskala \cite{cbam}. Tabel ini membandingkan model yang memakai data pilot yang sama dengan ambang masing-masing yang dipilih di validasi.
+
+{\small
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}
+\toprule
+Arsitektur pilot & IoU validasi & IoU uji Kalimantan & IoU uji Sumatra\\
+\midrule
+Early-fusion U-Net & \textbf{0,599} & 0,534 & 0,612\\
+Early-fusion U-Net + CBAM & 0,593 & 0,519 & \textbf{0,631}\\
+Siamese U-Net & 0,550 & 0,524 & 0,615\\
+Siamese U-Net + CBAM & 0,569 & \textbf{0,535} & 0,594\\
+Multi-scale Siamese U-Net + CBAM & 0,563 & 0,527 & 0,619\\
+\bottomrule
+\end{tabularx}}
+
+Pilot mendukung penggunaan fusi dini sebagai titik awal. Skor 0,631 milik varian CBAM berasal dari lokasi dan periode pilot sehingga tidak menentukan hasil perbandingan arsitektur pada dataset yang diperluas.
+
+\subsection{Eksperimen penambahan sampel kehilangan kecil}
+Kami mempertahankan arsitektur, data, pembagian geografis, jumlah petak per epoch, proporsi periode, dan seed. Petak yang didominasi kehilangan kecil diambil 768 kali per epoch, dari 480 pengambilan sebelumnya. Pada validasi yang sama dan ambang 0,25, perbandingannya adalah:
+
+{\small
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}
+\toprule
+Model pada dataset perluasan & IoU & Precision & Recall kehilangan kecil\\
+\midrule
+Wide U-Net asli & \textbf{0,596} & \textbf{76,6\%} & 39,62\%\\
+Wide U-Net, pengambilan 1,6 kali & 0,591 & 74,6\% & 39,57\%\\
+\bottomrule
+\end{tabularx}}
+
+Eksperimen menambah 11.585 piksel positif palsu pada validasi. Dengan perubahan recall kecil yang hampir nol, kami mempertahankan checkpoint wide U-Net asli.
+
+\subsection{Pembanding dari literatur}
+Lee dan Choi melaporkan IoU 0,634 untuk U-Net dan 0,642 untuk Attention U-Net dengan Sentinel-2 pada data Amazon. Attention U-Net mencapai 0,801 dengan gabungan Sentinel-1, Sentinel-2, dan Landsat 8 serta label berbasis Planet \cite{lee}. Karaman dkk.\ melaporkan IoU piksel 0,473 pada deteksi deforestasi Amazon dengan deret waktu radar Sentinel-1 serta label PRODES \cite{karaman}. John dan Zhang melaporkan IoU tertimbang 0,814 untuk transfer Amazon ke Atlantic Forest dengan kelas hutan dan nonhutan \cite{john}. Perbedaan sensor, referensi, lokasi, dan kelas yang dinilai membuat angka tersebut berfungsi sebagai konteks penelitian. Klaim keunggulan model memerlukan evaluasi pada data dan protokol yang sama.
+
+\clearpage
+\section{Dampak, batasan, dan kesimpulan}
+\subsection{Penggunaan yang diusulkan}
+Analis dapat membuat komposit dua tanggal untuk suatu daerah, menjalankan model, dan membuka GeoTIFF prediksi bersama citra asli di perangkat GIS. Peta skor membantu menelusuri lokasi yang perlu diperiksa. Masker biner mempermudah peninjauan, sedangkan peta kesesuaian membantu mengaudit pasangan prediksi dan label. Proyek menyediakan panduan interaktif \textit{Forest Signal Study Lab} untuk menjelaskan cara membaca citra, mengikuti aliran U-Net, dan memahami pertukaran antara kehilangan yang terlewat dan alarm palsu.
+
+Nilai utama pendekatan ini terletak pada pemisahan geografis dan evaluasi yang bisa diaudit. Pengujian dilakukan pada dua lokasi baru di Kalimantan dan empat lokasi di Sumatra dengan checkpoint serta ambang yang sama. Rincian menurut tanggal dan ukuran kelompok memberi dasar yang lebih konkret untuk memperbaiki sistem dibanding hanya satu angka gabungan.
+
+\subsection{Batas bukti}
+\begin{itemize}
+\item \textbf{Referensi satelit.} Skor mengukur kesesuaian terhadap Hansen. Label dapat melewatkan kehilangan nyata, berbeda waktu, atau tidak mengikuti garis batas yang tampak pada Sentinel-2. Referensi juga memakai kondisi tutupan dasar tahun 2000.
+\item \textbf{Cakupan citra.} Dari sekitar 28,31 juta piksel pada 12 raster uji, 12,52 juta memenuhi syarat penilaian. Kinerja pada piksel yang disisihkan belum diukur.
+\item \textbf{Variasi lokasi dan waktu.} Skor uji per lokasi dan periode berkisar dari 0,213 di Sampit 2022--2025 sampai 0,937 di Sampit 2019--2022. Wilayah, dua periode, dan satu seed membatasi kesimpulan mengenai transfer yang lebih luas.
+\item \textbf{Resolusi dan penggunaan.} Label beresolusi sumber sekitar 30 m dan keluaran 20 m membatasi detail bukaan kecil. Peta memerlukan verifikasi sebelum dipakai untuk penegakan, penetapan penyebab, atau laporan luas.
+\end{itemize}
+
+\subsection{Eksperimen lanjutan}
+Periksa sampel kehilangan kecil dan alarm palsu pada validasi secara visual. Pisahkan kasus citra buram, ketidaksejajaran, perubahan musiman, dan label yang meragukan. Buat pembanding sederhana berbasis perubahan NBR di pembagian yang sama. Jika masalah utama berkaitan dengan cakupan optik, uji Sentinel-1 sebagai pelengkap. Jika garis batas tetap menjadi kelemahan, uji satu perubahan model atau fungsi objektif per eksperimen. Ulangi pada beberapa seed dan gunakan wilayah uji independen untuk mengonfirmasi keputusan akhir.
+
+\subsection{Kesimpulan}
+Wide early-fusion U-Net mendeteksi bagian penting dari kehilangan tercatat di Sumatra walaupun dilatih di Kalimantan. Hasil uji Sumatra mencapai IoU \textbf{0,575}, dengan precision \textbf{70,4\%} dan recall \textbf{75,8\%}. Periode dan ukuran bukaan menjelaskan variasi yang penting bagi penggunaan. Karena itu, hasil paling tepat digunakan sebagai dasar pemetaan dan peninjauan lanjutan.
+
+\clearpage
+\section{Reproduksibilitas dan referensi}
+Kode, sumber LaTeX, visualisasi belajar, dan hasil evaluasi ringkas tersedia di \href{\repo}{repositori GitHub tim}. Dataset Kaggle dan notebook tetap menggunakan akses privat. Akses peninjau perlu diberikan melalui mekanisme yang diizinkan oleh panitia dan pemilik akun.
+
+{\small
+\begin{tabularx}{\linewidth}{@{}L{30mm}Y@{}}
+\toprule
+Tahap & Artefak\\
+\midrule
+Persiapan & Notebook 01 dan \texttt{prepare\_expanded\_data.py}. Dataset \href{https://www.kaggle.com/datasets/farisfadilarifin/forest-loss-sentinel-2-expanded-v2}{latih dan validasi} serta \href{https://www.kaggle.com/datasets/farisfadilarifin/forest-loss-sentinel-2-held-out-v2}{uji terpisah} mempunyai ID yang sama.\\
+Pelatihan akhir & \href{https://www.kaggle.com/code/farisfadilarifin/forest-loss-wide-u-net-sentinel-2-v2/output?scriptVersionId=373203357}{Notebook 04 di Kaggle}. Keluaran \texttt{best.pt} menyimpan bobot, statistik normalisasi, epoch 27, dan ambang 0,25.\\
+Evaluasi akhir & \href{https://www.kaggle.com/code/farisfadilarifin/forest-loss-wide-u-net-evaluation}{Notebook 03 evaluasi wide U-Net di Kaggle}. Mengecek hash checkpoint lalu menghitung metrik dan peta pada 12 raster uji. Hasil Kaggle cocok dengan hitungan piksel evaluasi lokal.\\
+Eksperimen & Notebook 02 dan 03 asli untuk pilot. \href{https://www.kaggle.com/code/farisfadilarifin/forest-loss-small-loss-sampling/output?scriptVersionId=373381189}{Notebook 05} untuk eksperimen pengambilan sampel kehilangan kecil.\\
+\bottomrule
+\end{tabularx}}
+
+\begin{thebibliography}{10}
+\small\setlength{\itemsep}{1pt}
+\bibitem{sdg} United Nations. \href{https://sdgs.un.org/goals/goal15}{Sustainable Development Goal 15, Targets and Indicators}.
+\bibitem{sentinel} Copernicus/ESA. \href{https://developers.google.com/earth-engine/datasets/catalog/COPERNICUS_S2_SR_HARMONIZED}{Harmonized Sentinel-2 MSI Level-2A Surface Reflectance}. Data Copernicus Sentinel dimodifikasi pada 2019, 2022, dan 2025.
+\bibitem{cloudscore} Google Earth Engine. \href{https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_CLOUD_SCORE_PLUS_V1_S2_HARMONIZED}{Cloud Score+ S2\_HARMONIZED V1}.
+\bibitem{hansen} Hansen, M.\ C., dkk. (2013). High-Resolution Global Maps of 21st-Century Forest Cover Change. \textit{Science}, 342, 850--853. \href{https://doi.org/10.1126/science.1244693}{DOI: 10.1126/science.1244693}.
+\bibitem{hansencatalog} Hansen/UMD/Google/USGS/NASA. \href{https://developers.google.com/earth-engine/datasets/catalog/UMD_hansen_global_forest_change_2025_v1_13}{Hansen Global Forest Change v1.13}. Label diproses ulang. \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}.
+\bibitem{unet} Ronneberger, O., Fischer, P., dan Brox, T. (2015). \href{https://arxiv.org/abs/1505.04597}{U-Net: Convolutional Networks for Biomedical Image Segmentation}. MICCAI.
+\bibitem{siamese} Daudt, R.\ C., Le Saux, B., dan Boulch, A. (2018). \href{https://arxiv.org/abs/1810.08462}{Fully Convolutional Siamese Networks for Change Detection}. ICIP.
+\bibitem{cbam} Woo, S., Park, J., Lee, J.-Y., dan Kweon, I.\ S. (2018). \href{https://arxiv.org/abs/1807.06521}{CBAM: Convolutional Block Attention Module}. ECCV.
+\bibitem{lee} Lee, D., dan Choi, Y. (2023). \href{https://doi.org/10.3390/rs15215167}{A Learning Strategy for Amazon Deforestation Estimations Using Multi-Modal Satellite Imagery}. \textit{Remote Sensing}, 15(21), 5167.
+\bibitem{karaman} Karaman, K., Sainte Fare Garnot, V., dan Wegner, J.\ D. (2023). \href{https://doi.org/10.5194/isprs-annals-X-1-W1-2023-835-2023}{Deforestation Detection in the Amazon with Sentinel-1 SAR Image Time Series}. \textit{ISPRS Annals}, X-1/W1, 835--842.
+\bibitem{john} John, D., dan Zhang, C. (2022). \href{https://doi.org/10.1016/j.jag.2022.102685}{An Attention-Based U-Net for Detecting Deforestation within Satellite Sensor Imagery}. \textit{International Journal of Applied Earth Observation and Geoinformation}, 107, 102685.
+\end{thebibliography}
+
+\end{document}

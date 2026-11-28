@@ -1,0 +1,17 @@
+{
+  "dataset_id": "d4a96ef804f8933e",
+  "model": "wide_unet",
+  "best_epoch": 27,
+  "threshold": 0.25,
+  "checkpoint_sha256": "a549ce9f4e045c67f23fcce92e9abaee1e448aa1636b80935270b303508802a1",
+  "source_manifest_sha256": "bf5e60f412f307c3311402f5af35e33fc14d01ef5406a531400c4b407ab628a1",
+  "test_sites": [
+    "dumai",
+    "muara_bulian",
+    "rengat",
+    "sampit",
+    "sangatta",
+    "sekayu"
+  ],
+  "comparison_rule": "Pool pixel confusion counts before computing metrics, excluding reference label 255."
+}

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="An interactive field guide to Landsat imagery, forest-cover loss, and bi-temporal deep-learning models.">
+  <title>Forest Signal | Forest-loss learning lab</title>
+  <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA3UlEQVR42s2XzQnDMAxGm4+s1C06SKED5NBzDx2g0EG6RYZyTwFH2Fiy9MXRMQG/J/kHaUoppcvAmGs/ltc3FPR+3ovfJ1mBaHBLZCeQw2vGvVFbG0fA5Zo5C9q9Yp0D5EZMuJTYmGDCrrdH/zVkwEIEekG1wEi4SUALX38fXgU08FxUI4Oo7CU8rAJMeMgWeOBuAS/cJRABpz7F2uuIkdk3BUoQDdzyGGFU5mYBLdz6FM9euBVoFijBvVC1wAaKBBbPgOzTmCH7T7AnotbaaPXt7MHkXKPZKYbTo+MPXLCGQ75qp2sAAAAASUVORK5CYII=">
+  <link rel="stylesheet" href="styles.css">
+  <script src="models.js" defer></script>
+  <script src="diagram.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to lesson</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="#top" aria-label="Forest Signal home"><span class="brand-mark" aria-hidden="true"></span>Forest<span>Signal</span></a>
+      <nav aria-label="Lesson sections">
+        <a href="study.html">Study Lab</a><a href="#satellite">Satellite basics</a><a href="#models">Model explorer</a><a href="#evaluation">Evaluation</a><a href="#glossary">Glossary</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero shell" id="top" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">How satellites show where trees were lost</h1>
+        <p class="hero-description">Start with what a satellite measures. Then see how a model uses two images of the same place to make a map of tree loss.</p>
+        <div class="hero-actions"><a class="button primary" href="study.html">Start the interactive study</a><a class="button secondary" href="#models">Explore the models</a></div>
+      </div>
+      <figure class="hero-picture">
+        <img src="assets/kalimantan.webp" alt="Landsat view of southern Kalimantan showing forest, geometric clearings, and branching rivers" width="950" height="950" fetchpriority="high">
+        <figcaption><span><strong>Southern Kalimantan</strong><small>LANDSAT 7 · 16 JUL 2000</small></span><a href="https://science.nasa.gov/earth/earth-observatory/kalimantan-borneo-indonesia-78461/" target="_blank" rel="noopener">NASA Earth Observatory</a></figcaption>
+      </figure>
+    </section>
+
+    <div class="shell">
+      <section class="lesson" id="satellite" aria-labelledby="satellite-title">
+        <header class="lesson-head">
+          <h2 id="satellite-title">Satellite basics</h2>
+          <p>Five short steps from a satellite image to a forest-loss map.</p>
+        </header>
+
+        <div class="panel satellite-guide" id="satellite-guide">
+          <div class="guide-toolbar">
+            <div class="guide-progress"><span id="satellite-counter">Step 1 of 5</span><progress id="satellite-progress" value="1" max="5" aria-label="Satellite lesson progress"></progress></div>
+            <div class="step-navigation" role="group" aria-label="Satellite lesson controls"><button id="satellite-back" class="button secondary" type="button" disabled>Previous</button><button id="satellite-next" class="button primary" type="button">Next step</button><a id="satellite-finish" class="button primary" href="#models" hidden>Explore the models</a></div>
+          </div>
+          <div class="guide-heading"><h3 id="satellite-step-title" aria-live="polite"></h3><p id="satellite-takeaway"></p></div>
+
+          <div class="guide-body pixel-lesson" data-satellite-steps="0">
+            <div class="pixel-copy">
+              <p>A <strong>pixel</strong> is one cell in the image grid. Each cell stores measurements for one small patch of ground.</p>
+              <p class="mini-note">One Landsat pixel here is about 30 metres on each side, roughly three bus lengths.</p>
+              <button id="pixel-grid-toggle" class="button secondary" type="button" aria-pressed="false" aria-controls="pixel-canvas">Show pixel grid</button>
+            </div>
+            <figure class="pixel-figure"><canvas id="pixel-canvas" width="480" height="288" role="img" aria-label="Example satellite image shown without its pixel grid"></canvas><figcaption id="pixel-caption" class="mini-note" aria-live="polite">Example image of a river and nearby land.</figcaption></figure>
+          </div>
+
+          <div class="guide-body spectral-lesson" data-satellite-steps="1" hidden>
+            <p>Pick a band. Compare how much light comes back from tree tops and from a clearing.</p>
+            <div class="segments spectral-controls" role="group" aria-label="Kind of light" id="band-options"></div>
+            <div id="band-readout" class="guide-example" aria-live="polite"></div>
+            <details class="guide-details"><summary>What do the percentages mean?</summary><p><strong>Surface reflectance</strong> is the estimated share of incoming light reflected by the ground, after accounting for effects of the atmosphere. A value of 21% means about one fifth of that kind of light bounced back.</p><p>This project uses six Landsat 8/9 bands. Blue, green, and red are visible. Near infrared and two shortwave infrared bands measure light beyond what our eyes can see. <a href="https://www.usgs.gov/faqs/what-are-best-landsat-spectral-bands-use-my-research" target="_blank" rel="noopener">USGS band guide</a></p></details>
+          </div>
+
+          <div class="scene-lesson" data-satellite-steps="2 3" hidden>
+            <div class="scene-choices guide-body" data-satellite-steps="3" hidden><div class="segments" role="group" aria-label="Image problem to demonstrate"><button type="button" data-scene-issue="clear" aria-pressed="true">Clear images</button><button type="button" data-scene-issue="cloud" aria-pressed="false">Add a cloud</button><button type="button" data-scene-issue="shift" aria-pressed="false">Shift the later image</button></div></div>
+            <div class="scene-viewport" id="scene-viewport">
+              <canvas id="satellite-canvas" width="840" height="396" role="img" aria-label="Example before and after satellite images with a movable divider"></canvas>
+              <span class="map-tag map-before">Before · 2015</span><span class="map-tag map-after">After · 2020</span>
+              <div id="scene-divider" class="scene-divider" aria-hidden="true"><span>‹ ›</span></div>
+            </div>
+            <div class="scene-controls" id="scene-swipe-controls"><label class="range-label" for="scene-split">Image divider <output id="split-readout" for="scene-split">50%</output></label><input id="scene-split" type="range" min="0" max="100" value="50"></div>
+            <p class="panel-note" id="scene-note" aria-live="polite"></p>
+            <details class="guide-details guide-body" data-satellite-steps="2" hidden><summary>Try other ways to view the images</summary><div class="segments" role="group" aria-label="Satellite display"><button type="button" data-scene="rgb" aria-pressed="true">Visible light</button><button type="button" data-scene="nir" aria-pressed="false">Near infrared</button><button type="button" data-scene="nbr" aria-pressed="false">Difference map</button></div><p class="mini-note">The difference map compares an index called NBR at the two dates. NBR uses near infrared and shortwave infrared.</p></details>
+            <details class="guide-details guide-body" data-satellite-steps="3" hidden><summary>How do we fix those problems?</summary><p>Mark cloud or shadow pixels to skip. This is called <strong>masking</strong>. A <strong>composite</strong> combines usable observations to make one image, which helps fill cloudy gaps.</p><p>Line up the two grids so that matching pixels cover the same patch of ground. This is called <strong>co-registration</strong>.</p></details>
+          </div>
+
+          <div class="guide-body label-lesson" data-satellite-steps="4" hidden>
+            <p>Pick a spot to see the label it would get for 2016–2020.</p>
+            <div id="label-pixels" class="pixel-buttons" role="group" aria-label="Example places"></div>
+            <div id="label-readout" class="guide-example" aria-live="polite"></div>
+            <p>Two satellite images go in. The model predicts one label per pixel. Together, those labels form a <strong>loss mask</strong>, a map of where trees were lost in that time window.</p>
+            <details class="guide-details"><summary>How do we decide which places count as forest?</summary><p><strong>Canopy</strong> means the layer made by tree tops. Canopy cover is the share of a ground patch covered by those tree tops. This example starts with places that had at least 30% cover in the year 2000. Try changing the cutoff.</p><label class="range-label" for="canopy-cutoff">Minimum tree cover in 2000 <output id="canopy-readout" for="canopy-cutoff">30%</output></label><input id="canopy-cutoff" type="range" min="10" max="70" step="5" value="30"></details>
+            <details class="guide-details"><summary>What does a tree-loss label tell us?</summary><p>Hansen records where trees were lost and, for detected loss, the year. Loss can follow logging, fire, storms, or other causes. Confirming permanent conversion to another land use requires additional evidence. <a href="https://developers.google.com/earth-engine/datasets/catalog/UMD_hansen_global_forest_change_2025_v1_13" target="_blank" rel="noopener">Hansen data catalog</a></p></details>
+          </div>
+        </div>
+        <details class="field-note">
+          <summary>Technical reference for preparing real images</summary>
+          <div class="details-body"><p>A bi-temporal detector uses both observed dates to map change that happened in the interval. A forecasting task would instead estimate future risk from observations available before the predicted event.</p><ol>
+            <li><strong>Scale and mask.</strong> Convert Landsat Collection 2 surface-reflectance values using <code>DN × 0.0000275 − 0.2</code>. Use QA flags for clouds, shadows, fill, and saturation. <a href="https://www.usgs.gov/landsat-missions/landsat-collection-2-quality-assessment-bands" target="_blank" rel="noopener">USGS QA bands</a></li>
+            <li><strong>Composite by season.</strong> Combine valid observations in comparable seasonal windows. Check that the windows bracket the label years and that enough clear observations remain.</li>
+            <li><strong>Align the grids.</strong> Use the same coordinate reference system, extent, pixel size, and grid origin. Bilinear resampling can suit continuous reflectance. Use nearest neighbor for categorical labels.</li>
+            <li><strong>Pair the patches.</strong> Cut aligned before, after, target, and valid-pixel arrays together. A 256 × 256 patch at 30 m covers about 7.7 km per side. Assign whole geographic blocks to splits before tiling.</li>
+          </ol></div>
+        </details>
+      </section>
+
+      <section class="lesson" id="models" aria-labelledby="models-title">
+        <header class="lesson-head">
+          <p class="eyebrow">Model explorer</p>
+          <h2 id="models-title">See how each model works.</h2>
+          <p>A model learns from examples. Its <strong>architecture</strong> is how its parts fit together. Pick a model and follow one step at a time, or see the full diagram.</p>
+        </header>
+
+        <div class="panel model-panel" id="model-panel" data-view="diagram">
+          <div class="panel-bar model-toolbar">
+            <div class="select-field"><label for="model-select">Architecture</label><select id="model-select"></select></div>
+            <div class="segments view-switch" role="group" aria-label="Model explorer view"><button type="button" data-model-view="diagram" aria-pressed="true">Full diagram</button><button type="button" data-model-view="step" aria-pressed="false">Step by step</button></div>
+          </div>
+          <div class="model-summary"><p id="model-summary"></p><a id="model-paper" target="_blank" rel="noopener" hidden>Related paper</a></div>
+          <div class="diagram-section" id="diagram-section">
+            <div class="diagram-key"><p id="diagram-instructions">Select a layer to see what it does.</p><span><i class="legend-line"></i> Data flow</span><span id="skip-key"><i class="legend-line skip"></i> Skip connection</span></div>
+            <p class="sr-only" id="diagram-keyboard">Use Left and Right to move through the layers. Home and End jump to the first and last layers.</p>
+            <div class="diagram-viewport" id="diagram-viewport" role="region" aria-label="Architecture diagram" aria-describedby="diagram-instructions diagram-keyboard">
+              <div id="diagram" class="diagram"><div id="diagram-levels" class="diagram-levels" aria-hidden="true"></div><canvas id="diagram-edges" aria-hidden="true"></canvas><div id="diagram-nodes" class="diagram-nodes" role="group" aria-label="Architecture layers"></div></div>
+            </div>
+          </div>
+          <div class="stage-panel" id="stage-panel" aria-labelledby="stage-title">
+            <div class="stage-navigation">
+              <div class="stage-progress"><span id="model-counter"></span><progress id="model-progress" aria-label="Progress through the selected architecture"></progress></div>
+              <div class="playback" role="group" aria-label="Forward pass controls"><button id="step-play" class="play-link" type="button">Play flow</button><div class="step-navigation"><button id="step-back" class="button secondary" type="button">Previous</button><button id="step-next" class="button primary" type="button">Next step</button></div></div>
+            </div>
+            <div class="stage-copy">
+              <div class="stage-heading"><canvas id="stage-glyph" class="stage-glyph" aria-hidden="true"></canvas><div><p class="eyebrow" id="stage-category"></p><h3 id="stage-title" aria-live="polite"></h3></div></div>
+              <p id="stage-takeaway"></p>
+              <details class="stage-details" id="stage-details"><summary>Technical details</summary><p id="stage-description"></p><code id="stage-shape"></code></details>
+            </div>
+            <div class="stage-visual"><p class="example-label">Toy example</p><div id="stage-visuals" class="stage-visuals"></div><p id="stage-caption" class="mini-note"></p></div>
+          </div>
+        </div>
+
+        <div class="two-up mechanism-cards">
+          <article class="panel teaching-card">
+            <h3>Slide a convolution filter</h3>
+            <p class="muted">Move a 3 × 3 kernel over a 5 × 5 feature map. Each output is the sum of the nine input cells multiplied by their kernel weights.</p>
+            <div class="segments" id="kernel-options" role="group" aria-label="Convolution kernel"><button type="button" data-kernel="edge" aria-pressed="true">Edge</button><button type="button" data-kernel="average" aria-pressed="false">Average</button><button type="button" data-kernel="identity" aria-pressed="false">Identity</button></div>
+            <div id="kernel-grids" class="kernel-grids"></div>
+            <div id="kernel-readout" aria-live="polite"></div>
+          </article>
+          <article class="panel teaching-card">
+            <h3>See what CBAM reweights</h3>
+            <p class="muted">Channel attention weights feature types. Spatial attention then weights positions in the resulting maps.</p>
+            <div class="segments" id="cbam-options" role="group" aria-label="CBAM stage"><button type="button" data-attention="raw" aria-pressed="true">Input</button><button type="button" data-attention="channel" aria-pressed="false">Channel</button><button type="button" data-attention="spatial" aria-pressed="false">Spatial</button></div>
+            <div class="cbam-control"><label for="cbam-channel">Feature channel</label><select id="cbam-channel"><option value="0">Canopy contrast</option><option value="1">Edge response</option><option value="2">Texture difference</option></select></div>
+            <div id="cbam-maps" class="stage-visuals"></div>
+            <p class="mini-note" id="cbam-readout" aria-live="polite"></p>
+          </article>
+        </div>
+        <details class="field-note">
+          <summary>How does a model learn which pixels changed?</summary>
+          <div class="details-body"><p>The head produces one logit per pixel. A sigmoid converts that logit to a score from 0 to 1. During training, backpropagation updates the weights to reduce loss on valid labeled pixels. Binary cross-entropy penalizes pixelwise error and Dice loss rewards overlap. At inference, a threshold turns the scores into a mask. Choose that threshold on source validation data and freeze it for external testing.</p></div>
+        </details>
+      </section>
+
+      <section class="lesson" id="evaluation" aria-labelledby="evaluation-title">
+        <header class="lesson-head"><p class="eyebrow">Evaluation lab</p><h2 id="evaluation-title">Will it work in another region?</h2><p>Teach the model using examples from Kalimantan. Then see how well it works in Sumatra, a place it has never seen. That's what we mean by <strong>cross-region generalization</strong>.</p></header>
+        <div class="split-strip" aria-label="Illustrative geographic split">
+          <article><span>TRAIN</span><strong>Learn in Kalimantan</strong><p>Give the model examples from several areas.</p></article>
+          <article><span>VALIDATE</span><strong>Practise in a separate area</strong><p>Use another part of Kalimantan to choose settings.</p></article>
+          <article><span>TEST</span><strong>Check in Sumatra</strong><p>Keep the settings fixed and score the model in a new place.</p></article>
+        </div>
+        <div class="panel evaluation-panel">
+          <div class="panel-bar"><div><h3>What counts as predicted loss?</h3><p class="muted">The model gives each pixel a score. The cutoff decides which scores count as loss.</p></div><div class="segments" id="region-options" role="group" aria-label="Test scene"><button type="button" data-region="source" aria-pressed="true">Kalimantan</button><button type="button" data-region="target" aria-pressed="false">Sumatra</button><button type="button" data-region="papua" aria-pressed="false">Papua</button></div></div>
+          <div class="evaluation-layout">
+            <div>
+              <canvas id="evaluation-map" width="480" height="328" role="img" aria-label="Map of matching, missed, and falsely detected pixels"></canvas>
+              <div class="error-legend" id="error-legend"></div>
+            </div>
+            <div class="evaluation-controls">
+              <label class="range-label" for="threshold">Cutoff for calling a pixel “loss” <output id="threshold-readout" for="threshold">0.50</output></label>
+              <input id="threshold" type="range" min="0" max="100" value="50">
+              <div class="metrics" id="metrics" aria-live="polite"></div>
+              <p class="mini-note" id="region-gap"></p>
+              <details class="guide-details"><summary>What do these scores mean?</summary><p><strong>Precision</strong> asks how many alerts were right. <strong>Recall</strong> asks how much of the actual loss was found. <strong>F1</strong> combines those two. <strong>IoU</strong> measures how well the predicted loss map overlaps the reference map.</p><p class="mini-note">IoU is the number of pixels both maps mark as loss, divided by the number either map marks as loss.</p></details>
+            </div>
+          </div>
+          <p class="panel-note" id="region-note"></p>
+        </div>
+        <div class="two-up research-notes">
+          <article class="panel teaching-card"><h3>Isolate one design change</h3><p>Compare Early-fusion U-Net with its CBAM version, and Siamese U-Net with its CBAM version. Then test the multi-scale extension against Siamese U-Net + CBAM. Keep the input data, geographic splits, training protocol, and scoring rules consistent.</p><p class="mini-note">Report per-region IoU and F1, and inspect small clearings, cloud artifacts, and boundary disagreement.</p></article>
+          <article class="panel teaching-card"><h3>Generalization or adaptation?</h3><p>Multi-source training and realistic augmentation can be tested with source regions only. Using unlabeled target images to align features, or labeled target samples to fine-tune, introduces target adaptation.</p><p class="mini-note">A random tile split can put nearby landscapes on both sides. A buffered geographic holdout measures a different kind of transfer.</p></article>
+        </div>
+      </section>
+
+      <section class="lesson glossary" id="glossary" aria-labelledby="glossary-title">
+        <header class="lesson-head"><h2 id="glossary-title">Look up a term or try the quiz.</h2></header>
+        <div class="two-up review-layout">
+          <article class="panel teaching-card quiz" aria-labelledby="quiz-title"><div class="quiz-head"><h3 id="quiz-title">Knowledge check</h3><span id="quiz-counter"></span></div><p id="quiz-question"></p><div id="quiz-options"></div><p id="quiz-feedback" aria-live="polite"></p><button id="quiz-next" class="button secondary" type="button" disabled>Next question</button></article>
+          <article class="panel teaching-card"><h3>Glossary</h3><label class="sr-only" for="glossary-search">Find a term</label><input type="search" id="glossary-search" placeholder="Find a term…"><dl class="terms" id="terms"></dl><p id="glossary-empty" class="mini-note" hidden>No matching terms.</p></article>
+        </div>
+        <details class="field-note"><summary>Sources and lesson notes</summary><div class="details-body"><p>The lesson uses the six Markdown documents in the supplied research brief. Research designs, scene data, and score examples throughout the labs are illustrative. The opening Kalimantan image is a Landsat 7 observation credited to NASA Earth Observatory, Jesse Allen, Robert Simmon, and Michael Taylor, using USGS data.</p><ul><li><a href="https://science.nasa.gov/earth/earth-observatory/kalimantan-borneo-indonesia-78461/" target="_blank" rel="noopener">NASA Earth Observatory · Kalimantan imagery</a></li><li><a href="https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/download.html" target="_blank" rel="noopener">Hansen Global Forest Change · product notes</a></li><li><a href="https://www.usgs.gov/landsat-missions/landsat-surface-reflectance" target="_blank" rel="noopener">USGS · Landsat surface reflectance</a></li><li><a href="https://arxiv.org/abs/1505.04597" target="_blank" rel="noopener">Ronneberger et al. · U-Net</a></li><li><a href="https://arxiv.org/abs/1810.08462" target="_blank" rel="noopener">Daudt et al. · Early-fusion and fully convolutional Siamese change detection</a></li><li><a href="https://arxiv.org/abs/1807.06521" target="_blank" rel="noopener">Woo et al. · CBAM</a></li></ul><p>The model explorer links to references for the other published architectures.</p></div></details>
+      </section>
+    </div>
+  </main>
+  <footer class="shell site-footer"><a class="wordmark" href="#top"><span class="brand-mark" aria-hidden="true"></span>Forest<span>Signal</span></a><p>A field guide to cross-regional forest-cover loss detection.</p><a href="#top">Back to top</a></footer>
+</body>
+</html>
