@@ -2,6 +2,8 @@
 
 Machine Learning Solution Challenge, Cyan Academic Competition 2026. Studi ini mendukung **SDG 15** dengan memetakan kehilangan tutupan pohon dari pasangan komposit Sentinel-2. Model akhir menggunakan **wide early-fusion U-Net**. Checkpoint epoch 27 dan ambang 0,25 dipilih di validasi Kalimantan. Pengujian memakai enam lokasi yang terpisah.
 
+**[Unduh laporan akhir MLSC (PDF)](output/pdf/laporan-mlsc.pdf)** · [Sumber LaTeX](report/laporan-mlsc.tex)
+
 | Hasil uji | Lokasi | IoU | Precision | Recall |
 | --- | ---: | ---: | ---: | ---: |
 | Kalimantan | 2 | 0,569 | 0,682 | 0,774 |
@@ -13,18 +15,18 @@ Skor menunjukkan kesesuaian dengan referensi Hansen pada area yang dinilai. Reca
 
 **save faris ip XR wifi only**
 
-| Peran | Nama | NIM |
-| --- | --- | --- |
-| Ketua tim | Faris Fadil Arifin | 102022400255 |
-| Anggota 2 | Akan dilengkapi | — |
-| Anggota 3 | Akan dilengkapi | — |
+| Peran | Nama |
+| --- | --- |
+| Ketua tim | Faris Fadil Arifin |
+| Anggota 2 | Naufal Rafif Sitorus |
+| Anggota 3 | Mochamad Lutfie Alfiansyah |
 
 ## Laporan
 
-- [Laporan PDF](output/pdf/laporan-mlsc.pdf)
+- [Laporan akhir PDF](output/pdf/laporan-mlsc.pdf) memuat daftar lengkap anggota dan NIM, metodologi, hasil uji lintas wilayah, dan analisis kesalahan.
 - [Sumber LaTeX](report/laporan-mlsc.tex) dan [gambar laporan](report/figures)
 
-Isi nama dan NIM anggota pada makro \anggotadua, \nimdua, \anggotatiga, dan \nimtiga di sumber laporan. Untuk kompilasi ulang dengan Tectonic, jalankan dari akar repositori.
+Untuk kompilasi ulang dengan Tectonic, jalankan dari akar repositori.
 
     tectonic --outdir output/pdf report/laporan-mlsc.tex
 
@@ -34,7 +36,7 @@ Isi nama dan NIM anggota pada makro \anggotadua, \nimdua, \anggotatiga, dan \nim
 2. **Pelatihan akhir.** Buka [Notebook 04 di Kaggle](https://www.kaggle.com/code/farisfadilarifin/forest-loss-wide-u-net-sentinel-2-v2/output?scriptVersionId=373203357) atau [sumber lokalnya](04_train_expanded_model.ipynb). Notebook melatih model, memilih checkpoint dan ambang di validasi, lalu menyimpan `best.pt`.
 3. **Evaluasi akhir.** Buka [Notebook 03 di Kaggle](https://www.kaggle.com/code/farisfadilarifin/forest-loss-wide-u-net-evaluation) atau [sumber evaluasi wide U-Net](03_evaluate_wide_unet_kaggle.ipynb). Lampirkan [dataset uji v2](https://www.kaggle.com/datasets/farisfadilarifin/forest-loss-sentinel-2-held-out-v2) dan keluaran Notebook 04. Evaluasi memverifikasi checkpoint lalu menghitung metrik dan menulis GeoTIFF. Untuk pengulangan lokal, letakkan dataset uji di `forest_data/d4a96ef804f8933e/kaggle_tests` dan checkpoint di `forest_data/d4a96ef804f8933e/kaggle_checkpoints/wide_unet/best.pt`. Gunakan Jupyter, PyTorch, NumPy, SciPy, Rasterio, dan Matplotlib.
 
-Dataset Kaggle, keluaran pelatihan, dan notebook Kaggle bersifat privat. Repositori memuat kode, tabel metrik, dan gambar laporan. Raster mentah serta bobot model tersedia sebagai lampiran terpisah di Kaggle.
+Notebook pelatihan dan evaluasi serta kedua dataset v2 bersifat publik di Kaggle. Repositori memuat kode, laporan, dan tabel metrik. Raster dan bobot model tersedia melalui tautan Kaggle di atas.
 
 ### Eksperimen dan materi belajar
 
